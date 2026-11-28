@@ -21,9 +21,29 @@
 
     <main>
       <section>
-        <div class="center-container">
-          <button class="accent-button">Згенерувати рецепт</button>
-        </div>
+        <form id="filter-form">
+          <div class="filter-group">
+            <input type="checkbox" id="veg-only" name="vegOnly" />
+            <label for="veg-only">Тільки вегетаріанські страви</label>
+          </div>
+
+          <div class="filter-group">
+            <label for="time-filter">Час приготування</label>
+            <select id="time-filter" name="time-filter" required>
+              <option value="">–– Оберіть час ––</option>
+              <option value="all" selected>Будь-який час</option>
+              <option value="fast">Швидкі (до 25 хв)</option>
+              <option value="long">Довгі (понад 25 хв)</option>
+            </select>
+          </div>
+          <div>
+            <p id="filter-status" class="filter-status">Доступно рецептів: 6</p>
+
+            <button type="submit" class="accent-button">
+              Згенерувати рецепт
+            </button>
+          </div>
+        </form>
 
         <div id="recipe-result">
           <article class="current-recipe">
@@ -35,7 +55,7 @@
           </article>
         </div>
 
-        <div class="center-container ">
+        <div class="center-container">
           <p id="history-count">Згенеровано рецептів за сеанс: 0</p>
         </div>
       </section>
@@ -63,9 +83,7 @@
           </article>
 
           <article class="history-recipe">
-            <h3 class="history-recipe__title">
-              Запечений лосось із броколі
-            </h3>
+            <h3 class="history-recipe__title">Запечений лосось із броколі</h3>
             <p>
               Легка вечеря за 15 хвилин: стейк лосося та суцвіття броколі,
               запечені в духовці з лимонним соком та сушеними травами.

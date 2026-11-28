@@ -155,14 +155,63 @@ footer {
 h1,
 h2,
 h3,
+.filter-group,
 .accent-button,
 #history-count {
   font-family: "Montserrat", system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
 
+#filter-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 500px;
+  margin: 0 auto 16px;
+  padding: 16px;
+  background-color: #fff6e8;
+  border: 1px solid #a5480e;
+  border-radius: 5px;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #a5480e;
+}
+
+.filter-group input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #1d7c00;
+  cursor: pointer;
+  background-color: #faf7f2;
+  border: 1px solid #a5480e;
+}
+
+.filter-group select {
+  padding: 6px 10px;
+  font-size: 15px;
+  border: 1px solid #a5480e;
+  border-radius: 4px;
+  background-color: #faf7f2;
+  font-family: inherit;
+}
+
+.filter-status {
+  text-align: center;
+  margin-bottom: 0px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1d7c00;
+}
+
 .accent-button {
-  margin: 16px;
+  margin: 0px 16px 0px;
   padding: 16px;
   border: 2px solid #ffffff;
   border-radius: 5px;

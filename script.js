@@ -20,7 +20,32 @@ const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 const resultContainer = document.querySelector("#recipe-result");
 const historyCountElement = document.querySelector("#history-count");
-const generateBtn = document.querySelector(".accent-button");
+const filterForm = document.querySelector("#filter-form");
+const vegCheckbox = document.querySelector("#veg-only");
+const timeSelect = document.querySelector("#time-filter");
+const filterStatus = document.querySelector("#filter-status");
+
+function getFilteredRecipes() {
+  return recipes.filter((recipe) => {
+    if (vegCheckbox.checked && !recipe.vegetarian) {
+      return false;
+    }
+
+    if (timeSelect.value == "fast" && recipe.timeMinutes > 25) {
+      return false;
+    }
+    if (timeSelect.value == "long" && recipe.timeMinutes <= 25) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+function updateFilterStatus() {
+  const filtered = getFilteredRecipes();
+  filterStatus.textContent = `Доступно рецептів за фільтром: ${filtered.length}`;
+}
 
 // Функція видаляє наявний згенерований рецепт
 function removeCurrentRecipe() {
@@ -33,9 +58,17 @@ function removeCurrentRecipe() {
 
 // Функція замінює згенерований рецепт на новий після нажимання користувача на кнопку "Згенерувати рецепт"
 function renderRandomRecipe() {
+  const availableRecipes = getFilteredRecipes();
+
   removeCurrentRecipe();
 
-  const recipe = pickRandom(recipes);
+  if (availableRecipes.length === 0) {
+    filterStatus.textContent =
+      "На жаль, рецептів за таким фільтром не знайдено.";
+    return;
+  }
+
+  const recipe = pickRandom(availableRecipes);
 
   const card = document.createElement("article");
   card.classList.add("current-recipe");
@@ -59,6 +92,28 @@ function renderRandomRecipe() {
   historyCountElement.textContent = `Згенеровано рецептів за сеанс: ${generatedCount}`;
 }
 
-generateBtn.addEventListener("click", renderRandomRecipe);
+// Валідація випадаючого списку
+timeSelect.addEventListener("change", () => {
+  if (timeSelect.value === "") {
+    timeSelect.setCustomValidity(
+      "Будь ласка, оберіть категорію часу приготування!",
+    );
+  } else {
+    timeSelect.setCustomValidity("");
+  }
+  updateFilterStatus();
+});
 
+// Подія change на чекбоксі звужує пул рецептів і оновлює статус
+vegCheckbox.addEventListener("change", () => {
+  updateFilterStatus();
+});
+
+// Обробка надсилання форми без перезавантаження сторінки
+filterForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  renderRandomRecipe();
+});
+
+updateFilterStatus();
 renderRandomRecipe();
