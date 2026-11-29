@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Генератор рецептів на вечерю</title>
     <link rel="stylesheet" href="css/style.css" />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="script.js" defer></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,19 +20,24 @@
       <h1>Генератор рецептів на вечерю</h1>
     </header>
 
-    <main>
+    <main id="app">
       <section>
-        <form id="filter-form">
+        <form id="filter-form" @submit.prevent="loadRandomMeal">
           <div class="filter-group">
-            <input type="checkbox" id="veg-only" name="vegOnly" />
+            <input type="checkbox" id="veg-only" v-model="vegOnly" />
             <label for="veg-only">Тільки вегетаріанські страви</label>
           </div>
 
           <div class="filter-group">
             <label for="area-filter">Кухня світу:</label>
-            <select id="area-filter" name="areaFilter" required>
+            <select
+              id="area-filter"
+              v-model="selectedArea"
+              @change="validateArea"
+              required
+            >
               <option value="">–– Оберіть кухню ––</option>
-              <option value="all" selected>Будь-яка кухня</option>
+              <option value="all">Будь-яка кухня</option>
               <option value="Italian">Італійська (Italian)</option>
               <option value="Mexican">Мексиканська (Mexican)</option>
               <option value="French">Французька (French)</option>
@@ -41,18 +47,30 @@
           </div>
 
           <div class="button-group">
-            <button type="submit" id="generate-btn" class="accent-button">
+            <button type="submit" id="generate-btn" class="accent-button" :disabled="isLoading">
               Згенерувати рецепт
             </button>
           </div>
         </form>
 
-        <p id="api-status" class="filter-status"></p>
+        <p
+          v-if="statusMessage"
+          class="filter-status"
+          :class="{ 'status-error': isError }"
+        >
+          {{ statusMessage }}
+        </p>
 
-        <div id="recipe-result"></div>
+        <div id="recipe-result">
+          <random-recipe-card
+            v-if="currentRecipe"
+            :recipe="currentRecipe"
+            @regenerate="loadRandomMeal"
+          ></random-recipe-card>
+        </div>
 
         <div class="center-container">
-          <p id="history-count">Згенеровано рецептів за сеанс: 0</p>
+          <p id="history-count">Згенеровано рецептів за сеанс: {{ generatedCount }}</p>
         </div>
       </section>
 
