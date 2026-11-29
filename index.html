@@ -47,7 +47,12 @@
           </div>
 
           <div class="button-group">
-            <button type="submit" id="generate-btn" class="accent-button" :disabled="isLoading">
+            <button
+              type="submit"
+              id="generate-btn"
+              class="accent-button"
+              :disabled="isLoading"
+            >
               Згенерувати рецепт
             </button>
           </div>
@@ -65,43 +70,45 @@
           <random-recipe-card
             v-if="currentRecipe"
             :recipe="currentRecipe"
-            @regenerate="loadRandomMeal"
+            :is-favorite="isCurrentFavorite"
+            @add-favorite="addToFavorites"
           ></random-recipe-card>
         </div>
 
         <div class="center-container">
-          <p id="history-count">Згенеровано рецептів за сеанс: {{ generatedCount }}</p>
+          <p id="history-count">
+            Згенеровано рецептів за сеанс: {{ generatedCount }}
+          </p>
         </div>
       </section>
 
       <section>
-        <h2>Історія згенерованих рецептів</h2>
+        <h2>Улюблені рецепти</h2>
 
-        <div class="history-grid">
-          <article class="history-recipe">
-            <h3 class="history-recipe__title">Паста з томатами та базиліком</h3>
-            <p>
-              Швидка італійська класика: відварені спагеті, тушковані томати у
-              власному соку, часник, свіжий базилік та трохи оливкової олії.
-            </p>
-          </article>
-
-          <article class="history-recipe">
-            <h3 class="history-recipe__title">
-              Куряче філе з рисом та овочами
-            </h3>
-            <p>
-              Поживна здорова вечеря: запечене зі спеціями куряче філе,
-              розсипчастий білий рис та свіжий огірково-томатний салат.
-            </p>
-          </article>
-
-          <article class="history-recipe">
-            <h3 class="history-recipe__title">Запечений лосось із броколі</h3>
-            <p>
-              Легка вечеря за 15 хвилин: стейк лосося та суцвіття броколі,
-              запечені в духовці з лимонним соком та сушеними травами.
-            </p>
+        <p v-if="favorites.length === 0" class="empty-favorites">
+          Список улюблених порожній. Натисніть «Додати в улюблені» на картці
+          рецепта!
+        </p>
+        <div v-else class="favorites-grid">
+          <article
+            v-for="fav in favorites"
+            :key="fav.id"
+            class="favorites-recipe favorite-card"
+          >
+            <h3 class="favorites-recipe__title">{{ fav.name }}</h3>
+            <img
+              v-if="fav.imageUrl"
+              class="favorite-recipe__img"
+              :src="fav.imageUrl"
+              :alt="fav.name"
+            />
+            <button
+              type="button"
+              class="remove-btn"
+              @click="removeFromFavorites(fav.id)"
+            >
+              ✕
+            </button>
           </article>
         </div>
       </section>
