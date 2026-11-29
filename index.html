@@ -28,32 +28,28 @@
           </div>
 
           <div class="filter-group">
-            <label for="time-filter">Час приготування</label>
-            <select id="time-filter" name="time-filter" required>
-              <option value="">–– Оберіть час ––</option>
-              <option value="all" selected>Будь-який час</option>
-              <option value="fast">Швидкі (до 25 хв)</option>
-              <option value="long">Довгі (понад 25 хв)</option>
+            <label for="area-filter">Кухня світу:</label>
+            <select id="area-filter" name="areaFilter" required>
+              <option value="">–– Оберіть кухню ––</option>
+              <option value="all" selected>Будь-яка кухня</option>
+              <option value="Italian">Італійська (Italian)</option>
+              <option value="Mexican">Мексиканська (Mexican)</option>
+              <option value="French">Французька (French)</option>
+              <option value="Japanese">Японська (Japanese)</option>
+              <option value="Indian">Індійська (Indian)</option>
             </select>
           </div>
-          <div>
-            <p id="filter-status" class="filter-status">Доступно рецептів: 6</p>
 
-            <button type="submit" class="accent-button">
+          <div class="button-group">
+            <button type="submit" id="generate-btn" class="accent-button">
               Згенерувати рецепт
             </button>
           </div>
         </form>
 
-        <div id="recipe-result">
-          <article class="current-recipe">
-            <h3 class="current-recipe__title">Різото</h3>
-            <p>
-              Ніжне вершкове різото з лісовими грибами, цибулею шалот, свіжим
-              чебрецем і дрібкою витриманого пармезану.
-            </p>
-          </article>
-        </div>
+        <p id="api-status" class="filter-status"></p>
+
+        <div id="recipe-result"></div>
 
         <div class="center-container">
           <p id="history-count">Згенеровано рецептів за сеанс: 0</p>

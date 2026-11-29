@@ -1,17 +1,7 @@
 console.log("script.js підключено");
 
-const recipes = [
-  { name: "Різото з грибами", timeMinutes: 35, vegetarian: true },
-  { name: "Паста з томатами та базиліком", timeMinutes: 20, vegetarian: true },
-  {
-    name: "Куряче філе з рисом та овочами",
-    timeMinutes: 40,
-    vegetarian: false,
-  },
-  { name: "Запечений лосось із броколі", timeMinutes: 25, vegetarian: false },
-  { name: "Грецький салат з тофу", timeMinutes: 15, vegetarian: true },
-  { name: "Стейк з яловичини з пюре", timeMinutes: 45, vegetarian: false },
-];
+const RANDOM_MEAL_URL = "https://www.themealdb.com/api/json/v1/1/random.php";
+const BASE_API_URL = "https://www.themealdb.com/api/json/v1/1";
 
 let generatedCount = 0;
 
@@ -22,29 +12,22 @@ const resultContainer = document.querySelector("#recipe-result");
 const historyCountElement = document.querySelector("#history-count");
 const filterForm = document.querySelector("#filter-form");
 const vegCheckbox = document.querySelector("#veg-only");
-const timeSelect = document.querySelector("#time-filter");
-const filterStatus = document.querySelector("#filter-status");
+const areaSelect = document.querySelector("#area-filter");
+const apiStatus = document.querySelector("#api-status");
+const generateBtn = document.querySelector("#generate-btn");
 
-function getFilteredRecipes() {
-  return recipes.filter((recipe) => {
-    if (vegCheckbox.checked && !recipe.vegetarian) {
-      return false;
-    }
+function setLoading(isLoading) {
+  generateBtn.disabled = isLoading;
 
-    if (timeSelect.value == "fast" && recipe.timeMinutes > 25) {
-      return false;
-    }
-    if (timeSelect.value == "long" && recipe.timeMinutes <= 25) {
-      return false;
-    }
-
-    return true;
-  });
+  if (isLoading) {
+    apiStatus.classList.remove("status-error");
+    apiStatus.textContent = "Завантаження рецепта...";
+  }
 }
 
-function updateFilterStatus() {
-  const filtered = getFilteredRecipes();
-  filterStatus.textContent = `Доступно рецептів за фільтром: ${filtered.length}`;
+function showError(message) {
+  apiStatus.classList.add("status-error");
+  apiStatus.textContent = message;
 }
 
 // Функція видаляє наявний згенерований рецепт
@@ -56,64 +39,121 @@ function removeCurrentRecipe() {
   }
 }
 
-// Функція замінює згенерований рецепт на новий після нажимання користувача на кнопку "Згенерувати рецепт"
-function renderRandomRecipe() {
-  const availableRecipes = getFilteredRecipes();
-
+function renderMealCard(meal) {
   removeCurrentRecipe();
-
-  if (availableRecipes.length === 0) {
-    filterStatus.textContent =
-      "На жаль, рецептів за таким фільтром не знайдено.";
-    return;
-  }
-
-  const recipe = pickRandom(availableRecipes);
 
   const card = document.createElement("article");
   card.classList.add("current-recipe");
 
-  card.dataset.time = recipe.timeMinutes;
-  if (recipe.vegetarian) {
+  if (meal.strCategory === "Vegetarian") {
     card.classList.add("vegetarian");
   }
 
   const title = document.createElement("h3");
   title.classList.add("current-recipe__title");
-  title.textContent = recipe.name;
+  title.textContent = meal.strMeal;
 
-  const description = document.createElement("p");
-  description.textContent = `Час приготування: ${recipe.timeMinutes} хв. Смачна та збалансована страва для вашої вечері.`;
+  const meta = document.createElement("p");
+  meta.classList.add("current-recipe__meta");
+  meta.textContent = `Категорія: ${meal.strCategory} | Кухня: ${meal.strArea}`;
 
-  card.append(title, description);
+  const image = document.createElement("img");
+  image.classList.add("current-recipe__img");
+  image.src = meal.strMealThumb;
+  image.alt = meal.strMeal;
+
+  const instructions = document.createElement("p");
+  instructions.classList.add("current-recipe__instructions");
+  instructions.textContent = meal.strInstructions;
+
+  card.append(title, meta, image, instructions);
   resultContainer.append(card);
 
   generatedCount++;
   historyCountElement.textContent = `Згенеровано рецептів за сеанс: ${generatedCount}`;
+  apiStatus.textContent = "Рецепт успішно завантажено!";
 }
 
-// Валідація випадаючого списку
-timeSelect.addEventListener("change", () => {
-  if (timeSelect.value === "") {
-    timeSelect.setCustomValidity(
-      "Будь ласка, оберіть категорію часу приготування!",
-    );
-  } else {
-    timeSelect.setCustomValidity("");
+async function fetchJson(url) {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Помилка сервера: ${response.status}`);
   }
-  updateFilterStatus();
+
+  return await response.json();
+}
+
+async function loadRandomMeal() {
+  setLoading(true);
+
+  try {
+    const isVegOnly = vegCheckbox.checked;
+    const selectedArea = areaSelect.value;
+    let meal = null;
+
+    if (!isVegOnly && selectedArea === "all") {
+      const data = await fetchJson(RANDOM_MEAL_URL);
+      console.log("Відповідь API:", data);
+      
+      if (!data.meals) {
+        throw new Error("Страви не знайдено у відповіді сервера");
+      }
+
+      meal = data.meals[0];
+    } else {
+      let listUrl = `${BASE_API_URL}/filter.php?`;
+      listUrl += isVegOnly ? "c=Vegetarian" : `a=${selectedArea}`;
+
+      const listData = await fetchJson(listUrl);
+      let candidates = listData.meals || [];
+
+      if (isVegOnly && selectedArea !== "all") {
+        const areaData = await fetchJson(
+          `${BASE_API_URL}/filter.php?a=${selectedArea}`,
+        );
+        const areaMeals = areaData.meals || [];
+
+        candidates = candidates.filter((vegMeal) =>
+          areaMeals.some((areaMeal) => areaMeal.idMeal === vegMeal.idMeal),
+        );
+      }
+
+      if (candidates.length === 0) {
+        removeCurrentRecipe();
+        showError("За таким фільтром страв не знайдено. Оберіть іншу кухню.");
+        return;
+      }
+
+      const randomCandidate = pickRandom(candidates);
+      const detailData = await fetchJson(
+        `${BASE_API_URL}/lookup.php?i=${randomCandidate.idMeal}`,
+      );
+      meal = detailData.meals[0];
+    }
+
+    renderMealCard(meal);
+  } catch (error) {
+    console.error("Збій запиту:", error);
+    showError(
+      "Не вдалося завантажити рецепт. Перевірте зʼєднання і натисніть «Згенерувати рецепт» ще раз.",
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+// Валідація випадаючого списку кухонь
+areaSelect.addEventListener("change", () => {
+  if (areaSelect.value === "") {
+    areaSelect.setCustomValidity("Будь ласка, оберіть кухню світу!");
+  } else {
+    areaSelect.setCustomValidity("");
+  }
 });
 
-// Подія change на чекбоксі звужує пул рецептів і оновлює статус
-vegCheckbox.addEventListener("change", () => {
-  updateFilterStatus();
-});
-
-// Обробка надсилання форми без перезавантаження сторінки
+// Натискання "Згенерувати рецепт" (відправка форми без перезавантаження)
 filterForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  renderRandomRecipe();
+  loadRandomMeal();
 });
-
-updateFilterStatus();
-renderRandomRecipe();
