@@ -65,10 +65,15 @@
         >
           {{ statusMessage }}
         </p>
+        
+        <div v-show="isLoading" class="spinner-wrapper">
+          <canvas id="mixing-canvas" width="120" height="120"></canvas>
+        </div>
 
         <div id="recipe-result">
           <random-recipe-card
             v-if="currentRecipe"
+            :key="currentRecipe.id"
             :recipe="currentRecipe"
             :is-favorite="isCurrentFavorite"
             @add-favorite="addToFavorites"

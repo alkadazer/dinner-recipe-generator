@@ -146,6 +146,9 @@ Vue.createApp({
       isLoading: false,
       statusMessage: "",
       isError: false,
+      canvasCtx: null,
+      animationFrameId: null,
+      spinnerAngle: 0,
     };
   },
   computed: {
@@ -154,7 +157,101 @@ Vue.createApp({
       return this.favorites.some((item) => item.id === this.currentRecipe.id);
     },
   },
+  async mounted() {
+    const canvas = document.querySelector("#mixing-canvas");
+    if (canvas) {
+      this.canvasCtx = canvas.getContext("2d");
+    }
+
+    try {
+      await migrateFromLocalStorageIfNeeded();
+      await this.refreshFavorites();
+    } catch (error) {
+      console.error("Помилка ініціалізації IndexedDB:", error);
+      this.isError = true;
+      this.statusMessage =
+        "Локальна база даних IndexedDB недоступна у цьому режимі браузера.";
+    }
+
+    this.loadRandomMeal();
+  },
+  beforeUnmount() {
+    this.stopMixingAnimation();
+  },
   methods: {
+    startMixingAnimation() {
+      if (!this.canvasCtx || this.animationFrameId !== null) return;
+      this.spinnerAngle = 0;
+      this.drawMixingFrame();
+    },
+    drawMixingFrame() {
+      const ctx = this.canvasCtx;
+      if (!ctx) return;
+
+      const width = ctx.canvas.width;
+      const height = ctx.canvas.height;
+      const centerX = width / 2;
+      const centerY = height / 2;
+
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 40, 0, Math.PI * 2);
+      ctx.strokeStyle = "#e8dfd5";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate(this.spinnerAngle);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 40, 0, Math.PI * 1.25);
+      ctx.strokeStyle = "#208700";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, Math.PI * 0.2, Math.PI * 1.1);
+      ctx.strokeStyle = "#a5480e";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      const dotsCount = Math.min(Math.max(this.favorites.length, 3), 12);
+      for (let i = 0; i < dotsCount; i++) {
+        const dotAngle = ((Math.PI * 2) / dotsCount) * i;
+        const dotX = Math.cos(dotAngle) * 14;
+        const dotY = Math.sin(dotAngle) * 14;
+
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0 ? "#208700" : "#a5480e";
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      this.spinnerAngle += 0.06;
+      this.animationFrameId = requestAnimationFrame(() =>
+        this.drawMixingFrame()
+      );
+    },
+    stopMixingAnimation() {
+      if (this.animationFrameId !== null) {
+        cancelAnimationFrame(this.animationFrameId);
+        this.animationFrameId = null;
+      }
+      if (this.canvasCtx) {
+        this.canvasCtx.clearRect(
+          0,
+          0,
+          this.canvasCtx.canvas.width,
+          this.canvasCtx.canvas.height
+        );
+      }
+    },
     validateArea(event) {
       if (this.selectedArea === "") {
         event.target.setCustomValidity("Будь ласка, оберіть кухню світу!");
@@ -210,6 +307,7 @@ Vue.createApp({
       this.isLoading = true;
       this.isError = false;
       this.statusMessage = "Завантаження рецепта...";
+      this.startMixingAnimation();
 
       try {
         let meal = null;
@@ -255,6 +353,7 @@ Vue.createApp({
           );
           meal = detailData.meals[0];
         }
+
         this.currentRecipe = this.formatMealToRecipe(meal);
         this.generatedCount++;
         this.statusMessage = "";
@@ -265,20 +364,8 @@ Vue.createApp({
           "Не вдалося завантажити рецепт. Перевірте зʼєднання і натисніть «Ще!».";
       } finally {
         this.isLoading = false;
+        this.stopMixingAnimation();
       }
     },
-  },
-  async mounted() {
-    try {
-      await migrateFromLocalStorageIfNeeded();
-      await this.refreshFavorites();
-    } catch (error) {
-      console.error("Помилка ініціалізації IndexedDB:", error);
-      this.isError = true;
-      this.statusMessage =
-        "Локальна база даних IndexedDB недоступна у цьому режимі браузера.";
-    }
-
-    this.loadRandomMeal();
   },
 }).mount("#app");

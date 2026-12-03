@@ -377,3 +377,34 @@ h3,
   color: #ffffff;
   transform: translateY(0px);
 }
+
+.spinner-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 16px auto;
+  padding: 10px;
+}
+
+#mixing-canvas {
+  display: block;
+  justify-content: center;
+  background-color: #fffef9;
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgba(165, 72, 14, 0.14);
+}
+
+@keyframes fadeInRecipe {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+  opacity: 1;
+  transform: translateY(0px);
+  }
+}
+
+.current-recipe {
+  animation: fadeInRecipe 0.5s ease-out;
+}
