@@ -408,3 +408,105 @@ h3,
 .current-recipe {
   animation: fadeInRecipe 0.5s ease-out;
 }
+
+.spa-nav {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.spa-nav__link {
+  padding: 10px 20px;
+  border: 2px solid #a5480e;
+  border-radius: 5px;
+  background-color: #fff6e8;
+  color: #a5480e;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.spa-nav__link:hover {
+  background-color: #a5480e;
+  color: #ffffff;
+}
+
+.spa-nav__link.active {
+  background-color: #208700;
+  border-color: #208700;
+  color: #ffffff;
+}
+
+.favorite-card__link {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.favorite-card__link:hover .favorites-recipe__title {
+  text-decoration: underline;
+}
+
+.favorite-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.detail-link-btn {
+  padding: 6px 14px;
+  border: 1px solid #1d7c00;
+  border-radius: 5px;
+  background-color: #eaf5ea;
+  color: #1d7c00;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.detail-link-btn:hover {
+  background-color: #1d7c00;
+  color: #ffffff;
+}
+
+.detail-header {
+  max-width: 728px;
+  margin: 0 auto 18px;
+}
+
+.back-link {
+  display: inline-block;
+  padding: 10px 16px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.not-found-box {
+  max-width: 520px;
+  margin: 20px auto;
+  padding: 28px 20px;
+  background-color: #fff6e8;
+  border: 1px solid #a5480e;
+  border-radius: 5px;
+  text-align: center;
+}
+
+.not-found-box p {
+  margin-bottom: 20px;
+}
+
+.not-found-box .accent-button {
+  display: inline-block;
+  text-decoration: none;
+}

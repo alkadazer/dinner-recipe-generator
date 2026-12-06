@@ -9,6 +9,43 @@ const DB_VERSION = 1;
 const STORE_NAME = "favorites";
 const MIGRATION_FLAG_KEY = "favoritesMigrated";
 
+// Таблиця клієнтських маршрутів SPA
+const ROUTES = [
+  { path: "/", view: "home" },
+  { path: "/favorites", view: "favorites" },
+  { path: "/recipe/:id", view: "detail" },
+];
+
+function matchRoute(path) {
+  const pathParts = path.split("/").filter(Boolean);
+
+  for (const route of ROUTES) {
+    const routeParts = route.path.split("/").filter(Boolean);
+    if (routeParts.length !== pathParts.length) continue;
+
+    const params = {};
+    const isMatch = routeParts.every((part, i) => {
+      if (part.startsWith(":")) {
+        params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+        return true;
+      }
+      return part === pathParts[i];
+    });
+
+    if (isMatch) {
+      return { view: route.view, params };
+    }
+  }
+
+  return null;
+}
+
+function getCurrentHashPath() {
+  const rawHash = window.location.hash.slice(1);
+  if (!rawHash) return "/";
+  return rawHash.startsWith("/") ? rawHash : `/${rawHash}`;
+}
+
 function openDB() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -138,6 +175,11 @@ Vue.createApp({
   },
   data() {
     return {
+      currentPath: "/",
+      currentView: "home",
+      routeParams: {},
+      selectedRecipe: null,
+      isDetailLoading: false,
       currentRecipe: null,
       favorites: [],
       generatedCount: 0,
@@ -173,13 +215,118 @@ Vue.createApp({
         "Локальна база даних IndexedDB недоступна у цьому режимі браузера.";
     }
 
+    if (!window.location.hash) {
+      window.location.hash = "#/";
+    }
+
+    window.addEventListener("hashchange", this.handleRouteChange);
+    document.addEventListener("click", this.handleLinkClick);
+
+    await this.handleRouteChange();
     this.loadRandomMeal();
   },
   beforeUnmount() {
     this.stopMixingAnimation();
+    window.removeEventListener("hashchange", this.handleRouteChange);
+    document.removeEventListener("click", this.handleLinkClick);
   },
   methods: {
+    navigate(path) {
+      const targetHash = `#${path}`;
+      if (window.location.hash === targetHash) {
+        this.handleRouteChange();
+      } else {
+        window.location.hash = targetHash;
+      }
+    },
+    handleLinkClick(event) {
+      const link = event.target.closest("a[data-link]");
+      if (!link) return;
+
+      const href = link.getAttribute("href");
+      if (!href || !href.startsWith("#")) return;
+
+      event.preventDefault();
+      const targetPath = href.slice(1) || "/";
+      this.navigate(targetPath);
+    },
+    async handleRouteChange() {
+      const path = getCurrentHashPath();
+      this.currentPath = path;
+
+      const matched = matchRoute(path);
+      if (!matched) {
+        this.currentView = "not-found";
+        this.routeParams = {};
+        this.selectedRecipe = null;
+        return;
+      }
+
+      this.currentView = matched.view;
+      this.routeParams = matched.params;
+
+      if (matched.view === "detail") {
+        await this.loadRecipeDetail(matched.params.id);
+      }
+    },
+    async loadRecipeDetail(id) {
+      this.isDetailLoading = true;
+      this.selectedRecipe = null;
+
+      try {
+        if (this.favorites.length === 0) {
+          await this.refreshFavorites();
+        }
+
+        const saved = this.favorites.find((item) => String(item.id) === String(id));
+        if (!saved) {
+          this.selectedRecipe = null;
+          return;
+        }
+
+        if (saved.instructions && saved.type && saved.area) {
+          this.selectedRecipe = {
+            id: saved.id,
+            name: saved.name,
+            type: saved.type,
+            area: saved.area,
+            timeMinutes: saved.timeMinutes || 25,
+            image: saved.imageUrl,
+            instructions: saved.instructions,
+          };
+          return;
+        }
+
+        const detailData = await fetchJson(
+          `${BASE_API_URL}/lookup.php?i=${encodeURIComponent(id)}`
+        );
+        if (detailData.meals && detailData.meals[0]) {
+          const fullRecipe = this.formatMealToRecipe(detailData.meals[0]);
+          this.selectedRecipe = fullRecipe;
+
+          await addFavoriteToDB({
+            id: fullRecipe.id,
+            name: fullRecipe.name,
+            imageUrl: fullRecipe.image,
+            type: fullRecipe.type,
+            area: fullRecipe.area,
+            timeMinutes: fullRecipe.timeMinutes,
+            instructions: fullRecipe.instructions,
+          });
+          await this.refreshFavorites();
+        }
+      } catch (error) {
+        console.error("Помилка завантаження деталей рецепта:", error);
+      } finally {
+        this.isDetailLoading = false;
+      }
+    },
     startMixingAnimation() {
+      const canvas = document.querySelector("#mixing-canvas");
+      if (canvas) {
+        this.canvasCtx = canvas.getContext("2d");
+      }
+
       if (!this.canvasCtx || this.animationFrameId !== null) return;
       this.spinnerAngle = 0;
       this.drawMixingFrame();
@@ -281,6 +428,10 @@ Vue.createApp({
         id: recipe.id,
         name: recipe.name,
         imageUrl: recipe.image,
+        type: recipe.type,
+        area: recipe.area,
+        timeMinutes: recipe.timeMinutes,
+        instructions: recipe.instructions,
       };
 
       try {
@@ -330,12 +481,12 @@ Vue.createApp({
 
           if (this.vegOnly && this.selectedArea !== "all") {
             const areaData = await fetchJson(
-              `${BASE_API_URL}/filter.php?a=${this.selectedArea}`,
+              `${BASE_API_URL}/filter.php?a=${this.selectedArea}`
             );
             const areaMeals = areaData.meals || [];
 
             candidates = candidates.filter((vegMeal) =>
-              areaMeals.some((areaMeal) => areaMeal.idMeal === vegMeal.idMeal),
+              areaMeals.some((areaMeal) => areaMeal.idMeal === vegMeal.idMeal)
             );
           }
 
@@ -349,7 +500,7 @@ Vue.createApp({
 
           const randomCandidate = pickRandom(candidates);
           const detailData = await fetchJson(
-            `${BASE_API_URL}/lookup.php?i=${randomCandidate.idMeal}`,
+            `${BASE_API_URL}/lookup.php?i=${randomCandidate.idMeal}`
           );
           meal = detailData.meals[0];
         }

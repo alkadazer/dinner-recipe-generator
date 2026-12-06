@@ -21,7 +21,26 @@
     </header>
 
     <main id="app">
-      <section>
+      <nav class="spa-nav" aria-label="Головна навігація">
+        <a
+          href="#/"
+          data-link
+          class="spa-nav__link"
+          :class="{ active: currentPath === '/' }"
+        >
+          Генератор
+        </a>
+        <a
+          href="#/favorites"
+          data-link
+          class="spa-nav__link"
+          :class="{ active: currentPath === '/favorites' || currentView === 'detail' }"
+        >
+          Улюблені: {{ favorites.length }}
+        </a>
+      </nav>
+
+      <section v-if="currentView === 'home'">
         <form id="filter-form" @submit.prevent="loadRandomMeal">
           <div class="filter-group">
             <input type="checkbox" id="veg-only" v-model="vegOnly" />
@@ -87,12 +106,12 @@
         </div>
       </section>
 
-      <section>
+      <section v-else-if="currentView === 'favorites'">
         <h2>Улюблені рецепти</h2>
 
         <p v-if="favorites.length === 0" class="empty-favorites">
-          Список улюблених порожній. Натисніть «Додати в улюблені» на картці
-          рецепта!
+          Список улюблених порожній. Перейдіть у 
+          <a href="#/" data-link>Генератор</a> та додайте страву!
         </p>
         <div v-else class="favorites-grid">
           <article
@@ -100,22 +119,77 @@
             :key="fav.id"
             class="favorites-recipe favorite-card"
           >
-            <h3 class="favorites-recipe__title">{{ fav.name }}</h3>
-            <img
-              v-if="fav.imageUrl"
-              class="favorite-recipe__img"
-              :src="fav.imageUrl"
-              :alt="fav.name"
-            />
-            <button
-              type="button"
-              class="remove-btn"
-              @click="removeFromFavorites(fav.id)"
+            <a
+              :href="'#/recipe/' + fav.id"
+              data-link
+              class="favorite-card__link"
             >
-              ✕
-            </button>
+              <h3 class="favorites-recipe__title">{{ fav.name }}</h3>
+              <img
+                v-if="fav.imageUrl"
+                class="favorite-recipe__img"
+                :src="fav.imageUrl"
+                :alt="fav.name"
+              />
+            </a>
+
+            <div class="favorite-card__actions">
+              <a
+                :href="'#/recipe/' + fav.id"
+                data-link
+                class="detail-link-btn"
+              >
+                Детальніше
+              </a>
+
+              <button
+                type="button"
+                class="remove-btn"
+                @click="removeFromFavorites(fav.id)"
+              >
+                ✕
+              </button>
+            </div>
           </article>
         </div>
+      </section>
+
+      <section v-else-if="currentView === 'detail'">
+        <div class="detail-header">
+          <a href="#/favorites" data-link class="secondary-button back-link">
+            ← Назад до улюблених
+          </a>
+        </div>
+
+        <p v-if="isDetailLoading" class="filter-status">
+          Завантаження деталей рецепта...
+        </p>
+
+        <random-recipe-card
+          v-else-if="selectedRecipe"
+          :key="selectedRecipe.id"
+          :recipe="selectedRecipe"
+          :is-favorite="true"
+        ></random-recipe-card>
+
+        <div v-else class="not-found-box">
+          <h2>Рецепт не знайдено</h2>
+          <p>
+            Збереженого рецепта з таким ідентифікатором немає у вашому списку
+            улюблених.
+          </p>
+          <a href="#/favorites" data-link class="accent-button">
+            До списку улюблених
+          </a>
+        </div>
+      </section>
+
+      <section v-else class="not-found-box">
+        <h2>404 — Сторінку не знайдено</h2>
+        <p>Ви перейшли за неіснуючою адресою застосунку.</p>
+        <a href="#/" data-link class="accent-button">
+          Повернутися на головну
+        </a>
       </section>
     </main>
 
