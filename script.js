@@ -1,7 +1,6 @@
 console.log("script.js підключено");
 
-const RANDOM_MEAL_URL = "https://www.themealdb.com/api/json/v1/1/random.php";
-const BASE_API_URL = "https://www.themealdb.com/api/json/v1/1";
+const LOCAL_API_BASE = "/api/recipes";
 const FAVORITES_STORAGE_KEY = "favoriteRecipes";
 
 const DB_NAME = "DinnerRecipesDB";
@@ -105,8 +104,6 @@ async function migrateFromLocalStorageIfNeeded() {
   }
 }
 
-const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
 function saveToLocalStorage(items) {
   localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(items));
 }
@@ -121,11 +118,19 @@ function loadFromLocalStorage() {
   }
 }
 
+// Запит до локального Node.js API із перевіркою статусу відповіді
 async function fetchJson(url) {
   const response = await fetch(url);
 
   if (!response.ok) {
-    throw new Error(`Помилка сервера: ${response.status}`);
+    let errorText = `Помилка сервера: ${response.status}`;
+    try {
+      const errData = await response.json();
+      if (errData && errData.error) {
+        errorText = errData.error;
+      }
+    } catch (_) {}
+    throw new Error(errorText);
   }
 
   return await response.json();
@@ -278,7 +283,9 @@ Vue.createApp({
           await this.refreshFavorites();
         }
 
-        const saved = this.favorites.find((item) => String(item.id) === String(id));
+        const saved = this.favorites.find(
+          (item) => String(item.id) === String(id)
+        );
         if (!saved) {
           this.selectedRecipe = null;
           return;
@@ -297,24 +304,10 @@ Vue.createApp({
           return;
         }
 
-        const detailData = await fetchJson(
-          `${BASE_API_URL}/lookup.php?i=${encodeURIComponent(id)}`
+        const recipeFromServer = await fetchJson(
+          `${LOCAL_API_BASE}/${encodeURIComponent(id)}`
         );
-        if (detailData.meals && detailData.meals[0]) {
-          const fullRecipe = this.formatMealToRecipe(detailData.meals[0]);
-          this.selectedRecipe = fullRecipe;
-
-          await addFavoriteToDB({
-            id: fullRecipe.id,
-            name: fullRecipe.name,
-            imageUrl: fullRecipe.image,
-            type: fullRecipe.type,
-            area: fullRecipe.area,
-            timeMinutes: fullRecipe.timeMinutes,
-            instructions: fullRecipe.instructions,
-          });
-          await this.refreshFavorites();
-        }
+        this.selectedRecipe = recipeFromServer;
       } catch (error) {
         console.error("Помилка завантаження деталей рецепта:", error);
       } finally {
@@ -406,17 +399,6 @@ Vue.createApp({
         event.target.setCustomValidity("");
       }
     },
-    formatMealToRecipe(meal) {
-      return {
-        id: meal.idMeal,
-        name: meal.strMeal,
-        type: meal.strCategory,
-        area: meal.strArea,
-        timeMinutes: 25,
-        image: meal.strMealThumb,
-        instructions: meal.strInstructions,
-      };
-    },
     async refreshFavorites() {
       this.favorites = await getAllFavoritesFromDB();
     },
@@ -457,62 +439,27 @@ Vue.createApp({
     async loadRandomMeal() {
       this.isLoading = true;
       this.isError = false;
-      this.statusMessage = "Завантаження рецепта...";
+      this.statusMessage = "Завантаження рецепта з локального сервера...";
       this.startMixingAnimation();
 
       try {
-        let meal = null;
+        const params = new URLSearchParams({
+          vegOnly: String(this.vegOnly),
+          area: this.selectedArea,
+        });
 
-        if (!this.vegOnly && this.selectedArea === "all") {
-          const data = await fetchJson(RANDOM_MEAL_URL);
-          console.log("Відповідь API:", data);
+        const recipe = await fetchJson(
+          `${LOCAL_API_BASE}/random?${params.toString()}`
+        );
 
-          if (!data.meals) {
-            throw new Error("Страви не знайдено у відповіді сервера");
-          }
-
-          meal = data.meals[0];
-        } else {
-          let listUrl = `${BASE_API_URL}/filter.php?`;
-          listUrl += this.vegOnly ? "c=Vegetarian" : `a=${this.selectedArea}`;
-
-          const listData = await fetchJson(listUrl);
-          let candidates = listData.meals || [];
-
-          if (this.vegOnly && this.selectedArea !== "all") {
-            const areaData = await fetchJson(
-              `${BASE_API_URL}/filter.php?a=${this.selectedArea}`
-            );
-            const areaMeals = areaData.meals || [];
-
-            candidates = candidates.filter((vegMeal) =>
-              areaMeals.some((areaMeal) => areaMeal.idMeal === vegMeal.idMeal)
-            );
-          }
-
-          if (candidates.length === 0) {
-            this.currentRecipe = null;
-            this.isError = true;
-            this.statusMessage =
-              "За таким фільтром страв не знайдено. Оберіть іншу кухню.";
-            return;
-          }
-
-          const randomCandidate = pickRandom(candidates);
-          const detailData = await fetchJson(
-            `${BASE_API_URL}/lookup.php?i=${randomCandidate.idMeal}`
-          );
-          meal = detailData.meals[0];
-        }
-
-        this.currentRecipe = this.formatMealToRecipe(meal);
+        this.currentRecipe = recipe;
         this.generatedCount++;
         this.statusMessage = "";
       } catch (error) {
-        console.error("Збій запиту:", error);
+        console.error("Збій запиту до локального API:", error);
+        this.currentRecipe = null;
         this.isError = true;
-        this.statusMessage =
-          "Не вдалося завантажити рецепт. Перевірте зʼєднання і натисніть «Ще!».";
+        this.statusMessage = error.message || "Не вдалося завантажити рецепт.";
       } finally {
         this.isLoading = false;
         this.stopMixingAnimation();
